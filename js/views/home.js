@@ -1,0 +1,31 @@
+import { h, raw } from '../ui.js'; import { S } from '../store.js'; import { PATCHES } from '../patches.js'; import { GROUPS, LESSONS, groupOf } from '../../content/groups.js'; import { due, today, diff } from '../srs.js'; import { day, openWrong, activeGroup } from '../learn.js';
+export const off = { state: 'checking', text: '正在檢查離線功能…' };
+export function cloth() {
+  const d = S.data, act = activeGroup(), is = (p) => p.id[0] === 'b' || d.sewn[p.id], pc = [], lb = [], open = [];
+  for (const p of PATCHES) {
+    const on = is(p), g = GROUPS.find((x) => x.patch === p.id), n = g ? g.items.filter((i) => d.learned[i.id]).length : 0, part = !on && g && (n || g === act);
+    if (!on) open.push(`<polygon points="${p.line}" fill="none" stroke="#1d2333" stroke-opacity=".42" stroke-width="1.3" stroke-dasharray="7 5"/>`);
+    if (on || part) pc.push(`<g${d.fresh === p.id ? ' class="new"' : ''}><polygon points="${p.cloth}" fill="${p.fill}" fill-opacity="${on ? 0.93 : 0.3 + (n / g.items.length) * 0.32}" style="mix-blend-mode:multiply"/><polygon points="${p.cloth}" fill="url(#weave)"/><polygon points="${p.stitch}" fill="none" stroke="#fffaf0" stroke-opacity=".8" stroke-dasharray="4 3.5"/></g>`);
+    if (p.ko && (on || part)) lb.push(`<text x="${p.cx}" y="${p.ky}" text-anchor="middle" fill="${on ? p.ink : '#1d2333'}" font-size="${p.size}" font-weight="700" lang="ko" style="font-family:var(--ko)">${p.ko}</text><text x="${p.cx}" y="${p.zy}" text-anchor="middle" fill="${on ? p.ink : '#1d2333'}" font-size="13">${!on ? `${g.short || g.zh}　${n}／${g.items.length}` : p.zh}</text>`);
+  }
+  // 針線位置：每塊布一套，避開中間的文字
+  const SEW = { g1: ['M22 236C70 214 96 262 142 244S196 262 214 300', [210, 292, 243, 352], [211.5, 295, 217, 305]], contract: ['M236 216C268 205 318 218 356 206S384 214 380 234', [380, 231, 367, 283], [379.4, 234, 377.2, 243]], rang: ['M106 370C132 362 186 374 214 365S240 372 238 388', [238, 385, 229, 431], [237.4, 388, 235.8, 396]] };
+  const sw = act && !d.sewn[act.patch] && SEW[act.patch], L = (a, c, w) => `<path d="M${a[0]} ${a[1]}L${a[2]} ${a[3]}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+  const needle = sw ? `<path d="${sw[0]}" fill="none" stroke="#a8324a" stroke-width="1.8" stroke-linecap="round"/>${L(sw[1], '#1d2333', 3.2)}${L(sw[2], '#f7f2e6', 1.2)}` : '';
+  const cnt = PATCHES.filter(is).length;
+  return raw(`<svg class="cloth" role="img" aria-label="你的拼布，已縫好 ${cnt} 塊" viewBox="0 0 390 446"><defs><pattern id="weave" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 .5H4M.5 0V4" stroke="#fffaf0" stroke-width=".7" opacity=".26"/></pattern></defs><rect width="390" height="446" fill="#f7f2e6"/>${open.join('')}${pc.join('')}${lb.join('')}${needle}</svg>`);
+}
+export function nextStep() {
+  const d = S.data, t = day(), nx = LESSONS.find((i) => !d.learned[i.id]);
+  if (d.quiz) return ['#quiz', '繼續還沒做完的練習']; if (nx && !t.new) return ['#learn-' + nx.id, groupOf(nx.id).items[0].id === nx.id ? `開始縫「${groupOf(nx.id).zh}」這塊布` : `今天的新文法：${nx.name}`];
+  if (!t.practice) return ['#practice', '去做今天的練習']; if (!t.review) return ['#review', '去複習和改錯']; return ['#grammar', '今天都縫完了！想多看一點嗎？'];
+}
+export function home() {
+  const d = S.data, t = day(), nDue = due(d.cards).length, nW = openWrong().length, [to, txt] = nextStep(), first = !Object.keys(d.learned).length;
+  const need = !first && (!d.lastBackup || diff(d.lastBackup, today()) >= 14);
+  return h`${cloth()}<div class="title"><div><h1 lang="ko">오늘의 조각</h1><p>今天的布片，一共 60 分鐘</p></div><p class="sm" id="off" role="status">${off.text}</p></div>
+<div class="tasks"><a href="${to.startsWith('#learn') ? to : '#grammar'}"><b>25<i>分</i></b><span>新文法</span><em>${t.new ? '縫好了' : ''}</em></a><a href="#practice"><b>15<i>分</i></b><span>練習</span><em>${t.practice ? '縫好了' : ''}</em></a><a href="#review"><b>20<i>分</i></b><span>複習改錯</span><em>${t.review ? '縫好了' : nDue + nW ? `${nDue + nW} 項待複習` : ''}</em></a></div>
+<a class="btn main" href="${to}">${txt}</a>
+${!matchMedia('(display-mode: standalone)').matches && !navigator.standalone ? h`<p class="sm gap">還沒加到主畫面？<a href="#install">看看怎樣加</a>。加了之後才開始使用，紀錄會更安全。</p>` : ''}
+${need ? h`<p class="sm gap">${d.lastBackup ? '你很久沒有備份了。' : '你還沒有備份過。'}<a href="#records">去備份</a></p>` : ''}`;
+}
