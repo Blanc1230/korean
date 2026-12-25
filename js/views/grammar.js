@@ -1,4 +1,4 @@
-import { h, mix, raw } from '../ui.js'; import { S } from '../store.js'; import { GROUPS, LESSONS, BASE } from '../../content/groups.js'; import { groupDone, topikReady, topikOpen, stat } from '../learn.js'; import { cardById } from '../../content/minicards.js';
+import { h, mix, raw } from '../ui.js'; import { S } from '../store.js'; import { GROUPS, LESSONS, BASE, CARD_LESSON } from '../../content/groups.js'; import { groupDone, topikReady, topikOpen, stat } from '../learn.js'; import { cardById } from '../../content/minicards.js';
 export const example = (e) => h`<div class="ex"><p class="sm">${e.who}</p><p lang="ko">${e.ko}</p><p>${e.zh}</p><details><summary>逐個詞拆開看</summary><dl class="gl">${e.words.map(([k, z]) => h`<dt lang="ko">${k}</dt><dd>${mix(z)}</dd>`)}</dl></details></div>`;
 const N4 = ['', '一', '兩', '三', '四', '五', '六'];
 export function grammar() {
@@ -10,7 +10,7 @@ ${tk ? '' : h`<details><summary>怎樣解鎖這組的仿 TOPIK 題</summary><p c
 ${topikOpen() ? h`<h2>仿 TOPIK 練習</h2><p>題目是自己編寫的仿真題，不是真題。</p><button class="btn warm" data-a="quiz" data-v="topik,10">做 10 題</button>` : ''}
 <h2>專項練習</h2><div class="list"><button data-a="quiz" data-v="contract,10"><span><span class="ko" lang="ko">기다리다 → 기다려</span><small>母音縮寫</small></span><span class="tag">10 題</span></button><button data-a="quiz" data-v="rang,10"><span><span class="ko" lang="ko">랑／와／과</span><small>和…一起</small></span><span class="tag">10 題</span></button></div>
 <h2>你已經會的</h2>${BASE.map((b) => h`<details class="ex"><summary><span lang="ko">${b.name}</span>　${b.ask}</summary><p lang="ko">${b.ex[0]}</p><p>${b.ex[1]}</p></details>`)}
-<h2>接下來的組別</h2><p>檢查過沒有問題，才會加入新的組別。你的進度不會受影響。</p>`;
+<p class="sm gap">一共七組。全部學完，整幅拼布就完成了。</p>`;
 }
 const sewn = ([a, b, c]) => h`<div class="sew"><span class="cl v"><b lang="ko">${a}</b><i>語幹</i></span><span class="cl e"><b lang="ko">${b}</b><i>詞尾</i></span><span aria-hidden="true">→</span><span class="cl x"><b lang="ko">${c}</b><i>縫好</i></span></div>`;
 export function learn(id) {
@@ -30,4 +30,4 @@ export function compare(id) {
 <h2>${g.pickTitle}</h2>${g.pick.map(([q, a]) => h`<div class="ex"><p>${mix(q)}</p><p style="font-size:20px">${mix(a)}</p></div>`)}
 <h2>${g.sameTitle}</h2><dl class="gl">${g.same.map(([a, b]) => h`<dt>${a}</dt><dd>${mix(b)}</dd>`)}</dl>`;
 }
-export const mini = (id) => { const c = cardById[id]; return c && h`<div class="gc"><h3>文法卡：<span lang="ko">${c.name}</span>　${c.zh}</h3><p><b>怎樣接：</b>${mix(c.rule)}</p><p><b>什麼時候用：</b>${mix(c.use)}</p><p><b>敬語／半語：</b>${mix(c.polite)}</p><p lang="ko">${c.ex[0]}</p><p>${c.ex[1]}</p>${c.full ? h`<a href="#learn-${id === 'rang' ? 'r-rang' : id}">看完整教學</a>` : ''}</div>`; };
+export const mini = (id) => { const c = cardById[id]; return c && h`<div class="gc"><h3>文法卡：<span lang="ko">${c.name}</span>　${c.zh}</h3><p><b>怎樣接：</b>${mix(c.rule)}</p><p><b>什麼時候用：</b>${mix(c.use)}</p><p><b>敬語／半語：</b>${mix(c.polite)}</p><p lang="ko">${c.ex[0]}</p><p>${c.ex[1]}</p>${CARD_LESSON[id] ? h`<a href="#learn-${CARD_LESSON[id]}">看完整教學</a>` : ''}</div>`; };
