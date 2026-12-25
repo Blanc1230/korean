@@ -22,7 +22,7 @@ export function diagnose(q, given) {
     const ends = q.end.split('+'), st = q.st, un = [];
     const raw = (e) => { const s = spec(e); return s.k === 'A' ? ['아', '어', '여'].map((x) => { const d = dec(x); return com(d[0], d[1], s.coda) + s.t; }) : s.k === 'U' ? ['으' + s.t, s.t] : [e]; };
     let forms = [st]; for (const e of ends) forms = forms.flatMap((f) => raw(e).map((r) => f + r));
-    const tail = q.g === 'baram' ? '바람에' : '';
+    const tail = q.g === 'baram' ? '바람에' : norm(q.tail || '');
     if (q.cls && q.cls !== '여' && (norm(chain(st, '', ends).text + tail) === g || forms.some((f) => f + tail === g))) return `「${st}다」是不規則變化，不能直接接上去。`;
     if (batchim(st) === 'ㄹ' && g.startsWith(st)) return '語幹的 ㄹ 還沒脫落。';
     if (forms.some((f) => f + tail === g)) return q.rule && /→|脫落/.test(q.rule) ? '還沒縮寫。' : '아／어 或 으 選錯了，看看語幹最後的母音和收音。';

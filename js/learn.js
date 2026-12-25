@@ -1,6 +1,6 @@
 // 學習紀錄：出題、交卷、錯題、複習卡、縫布
-import { S, save } from './store.js'; import { today, newCard, review } from './srs.js'; import { check, checkType } from './check.js'; import { GROUPS, LESSONS, BASE, RANGCARD, groupOf } from '../content/groups.js'; import { QG1, QG2, QCON, QBASE, QRANG, QTOPIK, QTOPIK2, QTOPIK3, ALLQ } from '../content/questions.js';
-const QALL = [...QG1, ...QG2, ...QRANG], TOPIK = { g1: QTOPIK.filter((q) => q.id !== 't12'), contract: QTOPIK2, rang: [...QTOPIK3, ...QTOPIK.filter((q) => q.id === 't12')] };
+import { S, save } from './store.js'; import { today, newCard, review } from './srs.js'; import { check, checkType } from './check.js'; import { GROUPS, LESSONS, BASE, RANGCARD, groupOf } from '../content/groups.js'; import { QG1, QG2, QCON, QBASE, QRANG, QTOPIK, QTOPIK2, QTOPIK3, QG4, QTOPIK4, ALLQ } from '../content/questions.js';
+const QALL = [...QG1, ...QG2, ...QRANG, ...QG4], TOPIK = { g1: QTOPIK.filter((q) => q.id !== 't12'), contract: QTOPIK2, rang: [...QTOPIK3, ...QTOPIK.filter((q) => q.id === 't12')], ...Object.fromEntries([['plan', 'g4'], ['rule', 'g5'], ['time', 'g6'], ['turn', 'g7']].map(([g, k]) => [g, QTOPIK4.filter((q) => q.id.startsWith(k))])) };
 export const ITEMS = Object.fromEntries([...LESSONS, ...BASE, RANGCARD].map((i) => [i.id, i]));
 export const GNAME = { ...Object.fromEntries(LESSONS.map((i) => [i.id, i.name])), contract: '母音縮寫（舊紀錄）', rang: '랑／와／과（舊紀錄）' };
 export const getQ = (id) => (id.startsWith('ty-') ? { id, type: 'type', g: ITEMS[id.slice(3)] ? id.slice(3) : '', ...pick(ITEMS[id.slice(3)]) } : ALLQ[id]);
