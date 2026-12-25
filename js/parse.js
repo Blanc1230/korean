@@ -64,16 +64,16 @@ function lemmaOf(toks, i) { let s = toks[i].text; for (let k = i - 1; k >= 0 && 
 const pieces = (text, roles) => { const out = []; [...text].forEach((c, i) => { const p = out[out.length - 1]; if (p && p.role === roles[i] && roles[i] !== 'x') p.t += c; else out.push({ t: c, role: roles[i] }); }); return out; };
 
 // ---- 其他可能的拆法 ----
-const FIN = ['아', '아요', '아서', '아도', '아야', '으니까', '으면', '으면서', '으려고', '으러', '은', '을', '을게', '을게요', '을까', '을까요', '을래', '을래요', '으세요', '습니다', 'ㅂ니다', '고', '지만', '는', '는데', '은데', '네', '네요', '지', '지요', '죠', '기', '게', '자', '니', '나', '나요', '거든', '거든요', '잖아', '잖아요', '느라고', '다가', '다', 'ㄴ다', '는다', '던', '던데', '는지', '구나', '고파', '고파요', 'ㄹ수록', '으라고', '자고', '냐고', '다고', 'ㄴ다고', '는다고'];
+const FIN = ['아', '아요', '아서', '아도', '아야', '으니까', '으면', '으면서', '으려고', '으러', '은', '을', '을게', '을게요', '을까', '을까요', '을래', '을래요', '으세요', '습니다', 'ㅂ니다', '고', '지만', '는', '는데', '은데', '네', '네요', '지', '지요', '죠', '기', '게', '자', '니', '나', '나요', '거든', '거든요', '잖아', '잖아요', '느라고', '다가', '다', 'ㄴ다', '는다', '던', '던데', '는지', '구나', '고파', '고파요', '자마자', '더라고', '더라고요', '더라', 'ㄹ걸', 'ㄹ수록', '으라고', '자고', '냐고', '다고', 'ㄴ다고', '는다고'];
 const COMBO = [[], ['았'], ['겠']].flatMap((p) => FIN.map((f) => [...p, f]));
-function altVerbs(core, dict) {
+function altVerbs(core, dict, combo = COMBO) {
   const out = new Map();
   for (let k = 0; k < core.length; k++) {
     if (!isHangul(core[k])) break; const on = Math.floor((core.charCodeAt(k) - 0xac00) / 588);
     for (const { st, cls } of dict.bucket(core.slice(0, k), on)) {
       if (st.length > core.length || out.has(st)) continue;
       const a = dec(core[k])[1], b = dec(st[st.length - 1])[1];
-      for (const c of COMBO) { if (st.length + c.length - 1 > core.length + 1) continue; const r = chain(st, cls, c); if (r.text === core) { out.set(st, { st, cls, ends: c }); break; } }
+      for (const c of combo) { if (st.length + c.length - 1 > core.length + 1) continue; const r = chain(st, cls, c); if (r.text === core) { out.set(st, { st, cls, ends: c }); break; } }
     }
   }
   return [...out.values()];
@@ -100,7 +100,25 @@ function prep(T, core, prev, next, dict) {
   // 詞典沒有的語幹（만드、도우）：用變形規則找回 만들다、돕다
   if (/수록$|[냐자라다]고$|려고$/.test(core) && T.length > 1 && !(L.pos === 'ETM') && (T[0].pos !== 'VV' || !dict.has(T[0].text + '다', 'VA')) && !dict.get(T[0].text).some((e) => 'NPR'.includes(e.pos) && e.lv <= 2)) { const a = altVerbs(core, dict)[0]; if (a) T = [{ text: a.st, pos: 'VV' }, ...a.ends.map((e) => ({ text: e, pos: 'EC' }))]; }
   if (/려고$/.test(core) && T.some((x) => x.pos === 'VCP')) { const a = altVerbs(core, dict)[0]; if (a) T = [{ text: a.st, pos: 'VV' }, { text: '으려고', pos: 'EC' }]; }
+  // 名字後面加了 이：수진이의 → 수진 + 이 + 의
+  if (T[0] && T[0].pos === 'NNP' && T.length === 2 && /^이(의|가|는|를|도|랑|만|한테|에게|하고)$/.test(T[1].text)) T = [T[0], { text: '이', pos: 'XSN' }, { text: T[1].text.slice(1), pos: 'JX' }];
   const nc = (next && next.core) || '';
+  if (T[0] && T[0].pos === 'NNP' && T[1] && T[1].text === '이' && !isJ(T[1].pos) && T[2] && isJ(T[2].pos)) T[1] = { ...T[1], pos: 'XSN', zh: '名字後面的 이，語氣親切', tag: '詞尾' };
+  if (core === '나' && T[0] && T[0].pos === 'VV' && /^(줘|주[세시]|봤|보[고면이])/.test(nc)) T = [{ text: '나', pos: 'NP' }];
+  if (/^달라/.test(core) && /^(아|어|여)$/.test(L.text || '') && T[0] && /^달$/.test(T[0].text)) T[0] = { ...T[0], pos: 'VX', zh: '請（人）幫我…（-아/어 달라고 하다）' };
+  // 자나 봐、칠 줄 알다、말걸 그랬어요
+  if (/나$/.test(core) && core.length > 1 && /^(봐|보[다네니지]|봅|봤)/.test(nc) && !(T[0] && T[0].pos === 'VV' && T[0].text + '나' === core)) { const a = altVerbs(core, dict).find((v) => v.ends[v.ends.length - 1] === '나' && v.st + '나' === core) || altVerbs(core, dict).find((v) => v.ends[v.ends.length - 1] === '나'); if (a) T = [{ text: a.st, pos: 'VV' }, ...a.ends.map((x) => ({ text: x, pos: 'EC' }))]; }
+  if (T.length === 1 && !VERB.has((T[0] || {}).pos) && /^(줄|뻔[하했할한해]|수밖에)/.test(nc)) { const a = altVerbs(core, dict).find((x) => x.ends.length === 1 && x.ends[0] === '을'); if (a) T = [{ text: a.st, pos: 'VV' }, { text: 'ㄹ', pos: 'ETM' }]; }
+  // 자 버렸어요、끝내 버렸어요：語幹＋아/어 已經縮寫，看起來像名詞
+  if (T.length === 1 && !VERB.has((T[0] || {}).pos) && /^(버[리렸려릴린]|놓|놨|놔|뒀|두[었어세고])/.test(nc)) { const a = altVerbs(core, dict, [['아']])[0]; if (a) T = [{ text: a.st, pos: 'VV', fix: 1 }, { text: '아', pos: 'EC' }]; }
+  if (/[가-힣]가$/.test(core) && /^(봐|봅|봤|보[다네니지])/.test(nc) && !T.some((x) => VERB.has(x.pos))) { const a = altVerbs(core, dict, [['ㄴ가']])[0]; if (a) T = [{ text: a.st, pos: 'VA' }, { text: 'ㄴ가', pos: 'EF' }]; }
+  if (/^[뻔척체][하해했할한합]/.test(core) && L.pos === 'ETM' && !(T[1] && T[1].text === '하')) { const c = COMBO.find((x) => chain(core[0] + '하', '여', x).text === core); if (c) T = [{ text: core[0], pos: 'NNB' }, { text: '하', pos: 'XSV' }, ...c.map((x) => ({ text: x, pos: 'EC' }))]; }
+  // 보네요、배우네요：동사也可以直接接這些詞尾
+  if (/(네요?|잖아요?|거든요?|더라고요?|더라)$/.test(core) && T.length > 1 && !VERB.has(T[0].pos) && !T.some((x) => x.pos === 'VCP' || VERB.has(x.pos))) { const a = altVerbs(core, dict).find((x) => core.startsWith(x.st)); if (a) { const noun = T[0].text === a.st && dict.get(a.st).some((x) => x.pos === 'N' && x.lv <= 2); T = [{ text: a.st, pos: 'VV', ...(noun && !isJ(L.pos || '') ? { orNoun: a.st } : {}) }, ...a.ends.map((x) => ({ text: x, pos: 'EF' }))]; } }
+  if (core === '말걸' && /^그[랬러]/.test(nc)) T = [{ text: '말', pos: 'VX' }, { text: 'ㄹ걸', pos: 'EF' }];
+  if (L.pos === 'ETM' && T[0] && /^(뻔|척|체)$/.test(T[0].text) && T[1] && T[1].text === '하') T = [{ text: T[0].text + '하', pos: 'VX', zh: T[0].text === '뻔' ? '差點（-ㄹ 뻔하다）' : `假裝（-는 ${T[0].text}하다）` }, ...T.slice(2)];
+  if (L.pos === 'ETM' && T[0] && T[0].text === '줄' && /^(알|아[는세십]|압|몰|모르)/.test(nc)) T[0] = { ...T[0], pos: 'NNB', zh: /^(ㄹ|을)$/.test(L.text) ? '方法（-ㄹ 줄 알다：會…）' : '以為（-는 줄 알다）', tag: '名詞' };
+  if (/걸$/.test(L.text || '') && isE(L.pos) && T[0] && T[0].text === '그러') T[0] = { ...T[0], zh: '就好了、表示後悔' };
   if (core === '자라고' && /^[하했해합]/.test(nc)) T = [{ text: '자', pos: 'VV' }, { text: '라고', pos: 'EC', zh: '引述「叫人…」' }];
   if (/기로$/.test(core) && /^[하했해합]/.test(nc) && !VERB.has((T[0] || {}).pos)) { const a = altVerbs(core.slice(0, -1), dict).find((x) => x.ends.length === 1 && x.ends[0] === '기'); if (a) T = [{ text: a.st, pos: 'VV' }, { text: '기', pos: 'ETN' }, { text: '로', pos: 'JKB' }]; }
   if (core === '죽을' && /^(만들|먹|끓|드[시셨세])/.test(nc)) T = [{ text: '죽', pos: 'NNG' }, { text: '을', pos: 'JKO' }];
@@ -109,7 +127,7 @@ function prep(T, core, prev, next, dict) {
   T.forEach((t, i) => {
     const p = i ? T[i - 1] : last, n = T[i + 1];
     if (/^(MAG|IC|MM)$/.test(t.pos) && n && /^(JKO|JKS|JKB)$/.test(n.pos)) t.pos = 'NNG';
-    if (/^V[VA]$/.test(t.pos) && p && /^(아|어|여)$/.test(p.text) && isE(p.pos) && /^(보|주|드리|버리|놓)$/.test(t.text)) t.pos = 'VX';
+    if (/^V[VA]$/.test(t.pos) && p && /^(아|어|여)$/.test(p.text) && isE(p.pos) && /^(보|주|드리|버리|놓|두)$/.test(t.text)) t.pos = 'VX';
     if (t.text === '보' && p && /^(나|ㄴ가|은가|는가)$/.test(p.text) && isE(p.pos)) { t.pos = 'VX'; t.guess = true; }
     if (t.text === '씩' && i) t.pos = 'XSN';
     if (t.text === '하' && t.pos === 'VX' && p && /^(기|긴)$|^(ㄴ|은|는|도)$/.test(p.text)) t.pos = 'VV';
@@ -166,8 +184,8 @@ export class Parser {
     const W = { ko: s.raw, core, toks: T, pieces: [], parts: [], steps: null, rules: [], cands: [], cards: [], note: '', zh: '', status: 'sure' };
     if (!/[가-힣]/.test(core)) { const num = /^[\d.,:%~\-]+$/.test(core); return { ...W, zh: num ? '數字' : '英文／符號', pieces: [{ t: core, role: 'o' }], parts: [{ ko: core, role: 'o', tag: num ? '數字' : '英文', zh: '照原文' }] }; }
     // 個人詞庫有整個詞
-    if (lex[core]) return { ...W, zh: lex[core][0].zh, pieces: [{ t: core, role: roleOf(lex[core][0].pos) }], parts: lex[core].map((e) => ({ ko: core, role: roleOf(e.pos), tag: POSZH[e.pos] || '詞', zh: e.zh })), note: '這個詞在你自己的詞庫裡。', mine: true };
-    // 合併：名詞+하다／되다；連續名詞在詞典裡是一個詞
+    if (lex[core]) return { ...W, zh: lex[core][0].zh, pieces: [{ t: core, role: roleOf(lex[core][0].pos) }], parts: lex[core].map((e) => ({ ko: core, role: roleOf(e.pos), tag: POSZH[e.pos] || '詞', zh: e.zh })), note: '這個詞在你自己的詞庫裏。', mine: true };
+    // 合併：名詞+하다／되다；連續名詞在詞典裏是一個詞
     T = merge(T, dict, lex); W.toks = T; s.toks = T;
     const hv = T.findIndex((t) => /^V[VA]$/.test(t.pos));
     if (hv === 0) for (const a of altVerbs(core, dict)) { const w = a.st + '다'; if (a.st !== T[0].text && COLLOC.some((c) => c.w === w && s.near.some((x) => c.c.includes(x)))) { const T2 = [{ text: a.st, pos: 'VV' }, ...T.slice(1)]; if (synth(T2, dict).some((r) => r.text === core)) { T = T2; W.fixed = true; W.toks = T; s.toks = T; break; } } }
@@ -214,19 +232,21 @@ export class Parser {
         else { P.zh = short(pool[0]); P.full = pool[0].zh.map(tidy); P.more = common.length ? rare : []; }
         if (wide && W.status === 'sure') W.status = 'maybe';
         if (!hit && !common.length && role === 'n' && text.length <= 2 && W.status === 'sure') { W.status = 'maybe'; W.note = '這個詞比較少見，可能還有詞典沒有收錄的意思。'; }
-      } else { P.unk = true; P.tag = '不認識'; P.zh = '詞典裡找不到'; }
+      } else { P.unk = true; P.tag = '不認識'; P.zh = '詞典裏找不到'; }
       if (P.cands) { W.cands.push(...P.cands); if (W.status === 'sure') W.status = 'maybe'; }
-      if (P.unk) { W.status = 'unknown'; if (looksName(T, i)) { W.name = text; W.note = `詞典裡找不到「${text}」，看起來像人名。`; } else W.note = `詞典裡找不到「${text}」。不要猜，可以問 AI 或自己加入詞庫。`; }
+      if (P.unk) { W.status = 'unknown'; if (looksName(T, i)) { W.name = text; W.note = `詞典裏找不到「${text}」，看起來像人名。`; } else W.note = `詞典裏找不到「${text}」。不要猜，可以問 AI 或自己加入詞庫。`; }
       W.parts.push(P); glos.push(P.unk ? '？' : P.cands ? P.zh : firstOf(P.zh));
     });
     // 名詞＋하고：可能是「和」，也可能是「做…，然後」
     const asV = T.length === 2 && T[0].verb && /하$/.test(T[0].text) && T[1].text === '고', asN = T.length === 2 && /^NN/.test(T[0].pos) && T[1].text === '하고' && dict.has(T[0].text + '하다', 'V');
     if ((asV || asN) && next && next[0] && /^NN/.test(next[0].pos)) { const n = asV ? T[0].text.slice(0, -1) : T[0].text, vz = asV ? glos[0] : ((WORDS.get(n + '하다') || []).find((x) => x.pos === 'V') || { zh: '做' + firstOf(glos[0]) }).zh.split('、')[0], e = dict.get(n).filter((x) => x.pos === 'N' && x.lv <= 2)[0], hw = (WORDS.get(n) || []).find((x) => x.pos === 'N'); if (e || hw) { const z = hw ? hw.zh : first(e); W.cands.push({ lem: n + '하고', pos: 'N', zh: `和${z.split(/[、；]/)[0]}（名詞＋하고）`, alt: true }, { lem: n + '하다', pos: 'V', zh: vz + '，然後…', alt: true }); if (W.status === 'sure') { W.status = 'maybe'; W.note = `「하고」可能是「和」，也可能是「做…，然後」，要看上下文。`; } if (!W.cards.includes('rang')) W.cards.push('rang'); } }
+    if (T[0] && T[0].orNoun) { const e = dict.get(T[0].orNoun).filter((x) => x.pos === 'N' && x.lv <= 2)[0]; W.cands.push({ lem: T[0].orNoun, pos: 'N', zh: first(e) + '（名詞＋이다）', alt: true }); if (W.status === 'sure') { W.status = 'maybe'; W.note = `「${T[0].orNoun}」可以是動詞，也可以是名詞，要看上下文。`; } }
     if (W.status === 'unknown') W.pieces = markUnknown(W.pieces, W.parts);
     // 其他拆法（只列常用詞）
+    if (T[0] && T[0].fix) W.fixed = true;
     const headV = T.find((t) => VERB.has(t.pos) || t.verb), lemNow = headV && headV.pos !== 'VCP' ? headV.text : '';
     const heads = T.filter((t) => (isN(t.pos) && !/^(XSN|XPN|SN|NNB)$/.test(t.pos)) || /^(VV|VA|MAG|MM)$/.test(t.pos)).length;
-    if ((heads >= 3 || T.filter((t) => t.pos === 'MAG').length > 1) && W.status === 'sure') { W.status = 'maybe'; W.note = '這裡沒有空格，幾個詞連在一起，拆法未必準確。'; }
+    if ((heads >= 3 || T.filter((t) => t.pos === 'MAG').length > 1) && W.status === 'sure') { W.status = 'maybe'; W.note = '這裏沒有空格，幾個詞連在一起，拆法未必準確。'; }
     if (SHORT[core] && !(T[0] && T[0].pos === 'NP') && !(T[1] && isJ(T[1].pos) && T.length === 2 && /[거것]/.test(T[0].text)) && !(core === '한' && ((next && next[0] && (next[0].pos === 'NNB' || COUNT[next[0].text])) || (T[0] && T[0].text === '하')))) { W.cands.push({ lem: SHORT[core][0], pos: core === '한' ? 'V' : 'P', zh: SHORT[core][1], alt: true }); if (W.status === 'sure') { W.status = 'maybe'; W.note = `「${core}」可能有幾個意思，要看上下文。`; } }
     if (!W.fixed && !picks[lemNow + '다'] && !T.some((t) => t.pos === 'NP' || t.pos === 'VCP' || t.pos === 'VX') && T.length && T[0].pos !== 'NNB' && !T[0].count) {
       const whole = dict.get(core).filter((e) => 'NDIMP'.includes(e.pos) && e.lv <= 2), single = T.length === 1 && !headV && !/^NNG$/.test(T[0].pos), lvNow = headV ? Math.min(9, ...dict.get(lemNow + '다').filter((e) => 'VA'.includes(e.pos)).map((e) => e.lv)) : 2, handNow = !headV && WORDS.has(T[0].text);
@@ -239,7 +259,7 @@ export class Parser {
         W.cands.push({ lem: a.st + '다', pos: e[0].pos, zh: h ? h.zh : first(e[0]), alt: true, how: [a.st, ...a.ends].join(' + ') });
         if (W.status === 'sure') { W.status = 'maybe'; W.note = `最可能是「${lemNow ? lemNow + '다' : T[0].text}」，但寫法相同的還有其他詞。`; }
       }
-      if (headV && whole.length && !(T.length === 1)) { const top = WORDS.has(lemNow + '다') ? 0 : lvNow; for (const e of whole.filter((x) => x.lv > top)) (W.rare ||= []).push({ lem: core, zh: first(e) }); const near = whole.filter((x) => x.lv <= top); for (const e of near) W.cands.push({ lem: core, pos: e.pos, zh: first(e), alt: true }); if (near.length && W.status === 'sure') W.status = 'maybe'; }
+      if (headV && whole.length && !(T.length === 1)) { const top = WORDS.has(lemNow + '다') ? 0 : lvNow; for (const e of whole.filter((x) => x.lv > top)) (W.rare ||= []).push({ lem: core, zh: first(e) }); const near = whole.filter((x) => x.lv <= top && !(T[1] && T[1].pos === 'ETM' && next && next[0] && /^(줄|뻔|척|체|수|테|적|때|후|다음|뒤|동안|덕분|만)/.test(next[0].text))); for (const e of near) W.cands.push({ lem: core, pos: e.pos, zh: first(e), alt: true }); if (near.length && W.status === 'sure') W.status = 'maybe'; }
     }
     if (W.status === 'maybe' && !W.note) W.note = W.cands.length ? '有幾個意思，全部列出來讓你選。' : '不能完全肯定，請留意。';
     W.zh = glos.join('＋') || W.parts.map((p) => p.zh).join('＋');
@@ -257,7 +277,7 @@ const firstOf = (z) => z.split(/[、；（]/)[0];
 const strip = (e) => (e ? tidy(e.zh[0]) : '');
 const distinct = (l) => { const seen = new Set(); return l.filter((e) => { const k = first(e); return seen.has(k) ? false : seen.add(k); }); };
 const endZh = (t, dict) => ENDS.get(t) || (t.endsWith('요') && ENDS.has(t.slice(0, -1)) ? ENDS.get(t.slice(0, -1)) + '（客氣）' : '') || strip(dict.get('-' + t)[0]) || '詞尾';
-const looksName = (T, i) => { const n = T[i + 1], t = T[i]; return (t.pos === 'NNP' && (!n || isJ(n.pos) || /^(씨|님)$/.test(n.text))) || (n && (/^(JKV)$/.test(n.pos) || /^(씨|님)$/.test(n.text))); };
+const looksName = (T, i) => { const n = T[i + 1], t = T[i]; return (t.pos === 'NNP' && (!n || isJ(n.pos) || /^(씨|님)$/.test(n.text) || (n.text === '이' && T[i + 2] && isJ(T[i + 2].pos)))) || (n && (/^(JKV)$/.test(n.pos) || /^(씨|님)$/.test(n.text))); };
 function markUnknown(ps, parts) { const u = parts.filter((p) => p.unk).map((p) => p.ko); return ps.map((p) => (p.role !== 'e' && p.role !== 'j' && u.some((x) => x.startsWith(p.t) || p.t.startsWith(x) || p.t.includes(x)) ? { ...p, role: 'u' } : p)); }
 function showEnd(T, i, dict) { // 顯示正確的 아／어／여
   const sp = spec(T[i].text); if (sp.k !== 'A') return T[i].text; const p = T[i - 1]; if (!p) return T[i].text;
@@ -292,7 +312,7 @@ function fallback(core, T) { // 組合不了：由左到右盡量對字
   if (r) ps.push({ t: r, role: 'x' }); return ps;
 }
 function misc(s) {
-  if (s.kind === 'jamo') { const z = jamoZh(s.raw); return { ko: s.raw, core: s.raw, zh: z ? firstOf(z) : '？', status: z ? 'sure' : 'unknown', pieces: [{ t: s.raw, role: z ? 'o' : 'u' }], parts: [{ ko: s.raw, role: z ? 'o' : 'u', tag: '網絡用語', zh: z || '詞典裡找不到' }], cands: [], cards: [], rules: [], steps: null, note: z ? '只適合聊天，功課和電郵不要用。' : '' }; }
+  if (s.kind === 'jamo') { const z = jamoZh(s.raw); return { ko: s.raw, core: s.raw, zh: z ? firstOf(z) : '？', status: z ? 'sure' : 'unknown', pieces: [{ t: s.raw, role: z ? 'o' : 'u' }], parts: [{ ko: s.raw, role: z ? 'o' : 'u', tag: '網絡用語', zh: z || '詞典裏找不到' }], cands: [], cards: [], rules: [], steps: null, note: z ? '只適合聊天，功課和電郵不要用。' : '' }; }
   return { ko: s.raw, core: s.raw, zh: s.kind === 'url' ? '網址' : '符號', status: 'sure', skip: true, pieces: [{ t: s.raw, role: 'o' }], parts: [], cands: [], cards: [], rules: [], steps: null, note: '' };
 }
 // 切開：韓文詞、網絡用語（ㅋㅋ ㅠㅠ）、網址、符號

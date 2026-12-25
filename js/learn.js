@@ -1,6 +1,6 @@
 // 學習紀錄：出題、交卷、錯題、複習卡、縫布
-import { S, save } from './store.js'; import { today, newCard, review } from './srs.js'; import { check, checkType } from './check.js'; import { GROUPS, LESSONS, BASE, RANGCARD, groupOf } from '../content/groups.js'; import { QG1, QG2, QCON, QBASE, QRANG, QTOPIK, QTOPIK2, QTOPIK3, QG4, QTOPIK4, QG5, QMIX, QHARD, QTOPIK5, QREAD, READS, ALLQ } from '../content/questions.js';
-const QALL = [...QG1, ...QG2, ...QRANG, ...QG4, ...QG5, ...QMIX, ...QHARD], TOPIK = { g1: QTOPIK.filter((q) => q.id !== 't12'), contract: QTOPIK2, rang: [...QTOPIK3, ...QTOPIK.filter((q) => q.id === 't12')], ...Object.fromEntries([['plan', 'g4'], ['rule', 'g5'], ['time', 'g6'], ['turn', 'g7'], ['chg', 'g8'], ['why', 'g9'], ['deg', 'g10'], ['say', 'g11']].map(([g, k]) => [g, [...QTOPIK4, ...QTOPIK5].filter((q) => q.id.startsWith(k + 't'))])) };
+import { S, save } from './store.js'; import { today, newCard, review } from './srs.js'; import { check, checkType } from './check.js'; import { GROUPS, LESSONS, BASE, RANGCARD, groupOf } from '../content/groups.js'; import { QG1, QG2, QCON, QBASE, QRANG, QTOPIK, QTOPIK2, QTOPIK3, QG4, QTOPIK4, QG5, QMIX, QHARD, QTOPIK5, READS, QG7, QMIX7, QHARD8, QTOPIK8, READS8, ALLQ } from '../content/questions.js';
+const QALL = [...QG1, ...QG2, ...QRANG, ...QG4, ...QG5, ...QMIX, ...QHARD, ...QG7, ...QMIX7, ...QHARD8], PASSAGES = [...READS, ...READS8], TOPIK = { g1: QTOPIK.filter((q) => q.id !== 't12'), contract: QTOPIK2, rang: [...QTOPIK3, ...QTOPIK.filter((q) => q.id === 't12')], ...Object.fromEntries([['plan', 'g4'], ['rule', 'g5'], ['time', 'g6'], ['turn', 'g7'], ['chg', 'g8'], ['why', 'g9'], ['deg', 'g10'], ['say', 'g11'], ['seq', 'g12'], ['tone', 'g13'], ['done', 'g14'], ['guess', 'g15']].map(([g, k]) => [g, [...QTOPIK4, ...QTOPIK5, ...QTOPIK8].filter((q) => q.id.startsWith(k + 't'))])) };
 export const ITEMS = Object.fromEntries([...LESSONS, ...BASE, RANGCARD].map((i) => [i.id, i]));
 export const GNAME = { ...Object.fromEntries(LESSONS.map((i) => [i.id, i.name])), contract: '母音縮寫（舊紀錄）', rang: '랑／와／과（舊紀錄）', read: '短文閱讀' };
 // 難度：1 標準、2 進階（收起中文、選擇題較少、加入兩步變形和混合題）
@@ -38,7 +38,7 @@ export const MODES = {
   rang: { t: '랑／와／과 專練', make: (n) => shuffle([...draw(QRANG.filter((q) => q.type === 'fill'), Math.ceil(n * 0.6)), ...draw(QRANG.filter((q) => q.type !== 'fill'), Math.floor(n * 0.4))]).map((q) => q.id) },
   // 跳級測驗：每課一題打字、一題改錯或選擇
   skip: { t: '跳級測驗', make: (n, g) => { const G = GROUPS.find((x) => x.id === g); return G ? shuffle(G.items.flatMap((i) => { const P = QALL.filter((q) => q.g === i.id && q.lv !== 2), a = draw(P.filter((q) => /^(conj|fill)$/.test(q.type)), 1); return [...a, ...draw(P.filter((q) => (q.type === 'fix' || q.type === 'choice') && !a.includes(q)), 1)]; })).map((q) => q.id) : []; } },
-  read: { t: '短文閱讀', make: (n) => { const seen = (r) => r.qs.reduce((s, i) => s + (S.data.seen[i] || 0), 0); return shuffle(READS.filter((r) => !r.need || groupDone(GROUPS.find((g) => g.id === r.need)))).sort((a, b) => seen(a) - seen(b)).slice(0, Math.ceil(n / 2)).flatMap((r) => r.qs); } },
+  read: { t: '短文閱讀', make: (n) => { const seen = (r) => r.qs.reduce((s, i) => s + (S.data.seen[i] || 0), 0); return shuffle(PASSAGES.filter((r) => !r.need || groupDone(GROUPS.find((g) => g.id === r.need)))).sort((a, b) => seen(a) - seen(b)).slice(0, Math.ceil(n / 2)).flatMap((r) => r.qs); } },
   wrong: { t: '錯題重練', make: (n) => shuffle(openWrong().sort((a, b) => b[1].n - a[1].n).slice(0, n).map(([id]) => id)) },
   topik: { t: '仿 TOPIK 練習', make: (n) => shuffle(draw(GROUPS.filter(topikReady).flatMap((g) => TOPIK[g.id]), n)).map((q) => q.id) }
 };
@@ -70,7 +70,13 @@ export function commit() {
   if (z.mode === 'wrong') day().review = 1; else if (z.mode === 'type' && !learned().length) day().review = 1; else if (z.mode !== 'one' && z.mode !== 'skip') day().practice = 1;
   d.quiz = null; save(); return { ok, n: z.ids.length, pass: true };
 }
-export function learnItem(id) { const d = S.data, t = today(); if (!d.learned[id]) { d.learned[id] = t; d.cards['g:' + id] = newCard(t); day().new = 1; const g = groupOf(id); if (groupDone(g) && !d.sewn[g.patch]) { d.sewn[g.patch] = t; d.fresh = g.patch; } if (g.set === 2) d.fresh = id; } save(); }
+export function learnItem(id) { const d = S.data, t = today(); if (!d.learned[id]) { d.learned[id] = t; d.cards['g:' + id] = newCard(t); day().new = 1; const g = groupOf(id); if (groupDone(g) && !d.sewn[g.patch]) { d.sewn[g.patch] = t; d.fresh = g.patch; } if (g.set > 1) d.fresh = id; } save(); }
 export function saveWord(w, e) { const d = S.data, a = (d.words[w] ||= []); if (!a.some((x) => x.zh === e.zh && x.pos === e.pos)) a.push({ ...e, ts: today() }); d.cards['w:' + w] ||= newCard(); }
+// 更新之後，做到一半的練習可能有題目改過：換上新選項，刪去已經不存在的題目
+export function refreshQuiz() {
+  const z = S.data.quiz; if (!z || z.stage !== 'q') return; const ids = z.ids.filter((i) => getQ(i)); let ch = ids.length !== z.ids.length;
+  for (const i of ids) { const q = getQ(i), o = z.ord[i] || []; if (q.type === 'choice' && [...o].sort().join('|') !== [...q.opts].sort().join('|')) { z.ord[i] = shuffle(q.opts); if (z.ans[i] !== '?' && !q.opts.includes(z.ans[i])) delete z.ans[i]; ch = true; } }
+  z.ids = ids; z.i = Math.min(z.i, Math.max(0, ids.length - 1)); if (!ids.length) S.data.quiz = null; if (ch) save();
+}
 // 答案更正之後，把之前判錯的題目改正
 export function regrade() { let n = 0; for (const [id, w] of openWrong()) { const q = getQ(id); if (w.given && !/2/.test(q.type) && q.type !== 'type' && check(q, w.given).ok) { w.fixed = today(); w.regraded = 1; n++; const st = S.data.gstat[q.g]; if (st && st.bad) { st.bad--; st.ok++; } } } if (n) save(); return n; }

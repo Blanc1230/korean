@@ -1,6 +1,6 @@
 import { S, load, save, restore, readBackup } from './store.js'; import { h, $, toast, ask, saveFile, copy, esc, mix } from './ui.js'; import { today, newCard, review } from './srs.js';
-import { home, off, view, showing } from './views/home.js'; import { grammar, learn, compare } from './views/grammar.js'; import { practice, quiz, grade, reviewPage, rv, wrongPage } from './views/quiz.js'; import { P, parse, history, askPage, preview, saved, masked, count } from './views/parse.js'; import { records, lexicon, install, about } from './views/records.js';
-import { startQuiz, commit, learnItem, saveWord, day, learned, getQ, regrade } from './learn.js'; import { parseText, engine } from './engine.js'; import { promptFor, posOf } from './aiformat.js'; import { docx, groupNotes } from './docx.js'; import { GROUPS } from '../content/groups.js'; import { POSZH } from './parse.js';
+import { home, off, view } from './views/home.js'; import { grammar, learn, compare } from './views/grammar.js'; import { practice, quiz, grade, reviewPage, rv, wrongPage } from './views/quiz.js'; import { P, parse, history, askPage, preview, saved, masked, count } from './views/parse.js'; import { records, lexicon, install, about } from './views/records.js';
+import { startQuiz, commit, learnItem, saveWord, day, learned, getQ, regrade, refreshQuiz } from './learn.js'; import { parseText, engine } from './engine.js'; import { promptFor, posOf } from './aiformat.js'; import { docx, groupNotes } from './docx.js'; import { GROUPS } from '../content/groups.js'; import { POSZH } from './parse.js';
 const app = $('#app'), nav = $('#nav'); const NAV = [['home', '今天'], ['grammar', '文法'], ['practice', '練習'], ['parse', '拆解'], ['records', '紀錄']];
 const PAGES = { home, grammar, compare, practice, quiz, review: reviewPage, wrong: wrongPage, parse, history, ask: askPage, preview, records, lexicon, install, about };
 const TAB = { compare: 'grammar', learn: 'grammar', quiz: 'practice', review: 'home', wrong: 'records', history: 'parse', ask: 'parse', preview: 'parse', saved: 'parse', lexicon: 'records', install: 'records', about: 'records' };
@@ -30,7 +30,7 @@ async function wordForm(w, isNew) {
 }
 const A = {
   quiz(v) { const [m, n, g] = v.split(','); const run = () => { if (startQuiz(m, +n, g)) go('quiz'); else toast('暫時沒有題目'); }; if (S.data.quiz) ask(h`<h2>有一份練習還沒做完</h2><p>如果開始新的，舊的那份就會取消。</p>`, [['new', '開始新練習', 'warm'], ['old', '繼續舊的那份'], ['', '取消']]).then(({ v }) => { if (v === 'new') run(); else if (v === 'old') go('quiz'); }); else run(); },
-  level(v) { S.data.level = +v; save(); draw(); }, cloth() { view.n = showing() === 2 ? 1 : 2; draw(true); },
+  level(v) { S.data.level = +v; save(); draw(); }, cloth(v) { view.n = +v; draw(true); },
   hint() { stash(); const z = S.data.quiz; (z.hint ||= {})[z.ids[z.i]] = 1; save(); draw(); },
   learned(v) { learnItem(v); startQuiz('one', 5, v); go('quiz'); },
   leave() { stash(); save(); go('practice'); }, prev: () => move(-1), next: () => move(1),
@@ -52,7 +52,7 @@ const A = {
   keep(v) { const pt = P.res.words[P.sel].parts.find((x) => x.lem === v); saveWordFrom(v, (Object.entries(POSZH).find(([, z]) => z === pt.tag) || ['N'])[0], pt.zh); save(); toast('已存入詞庫，明天開始複習'); },
   editWord: (v) => wordForm(v), addWord: () => wordForm('', true),
   async editNote(v) { const g = S.data.gnotes[v], { v: r, f } = await ask(h`<h2>改文法卡</h2><label for="gn">文法</label><input class="in" id="gn" name="name" lang="ko" value="${g.name}"><label for="gz">意思</label><input class="in zh" id="gz" name="zh" value="${g.zh}"><label for="gr">接續規則</label><textarea class="in zh" id="gr" name="rule">${g.rule}</textarea>`, [['save', '儲存', 'warm'], ['del', '刪除', 'red'], ['', '取消']]); if (r === 'save') Object.assign(g, { name: f.name.trim() || g.name, zh: f.zh, rule: f.rule }); else if (r === 'del') { delete S.data.gnotes[v]; delete S.data.cards['ai:' + v]; } save(); draw(); },
-  async copyPrompt() { const ok = await copy(promptFor($('#out').value.trim())); toast(ok ? '已複製，請到 AI 那裡貼上' : '複製不了。請打開「查看拆解指令」，長按文字自行複製。'); },
+  async copyPrompt() { const ok = await copy(promptFor($('#out').value.trim())); toast(ok ? '已複製，請到 AI 那裏貼上' : '複製不了。請打開「查看拆解指令」，長按文字自行複製。'); },
   readReply() { const t = $('#reply').value; if (!t.trim()) return toast('請先貼上 AI 的回覆'); S.data.aiDraft = { pid: P.id, raw: t }; save(); go('preview'); },
   async copyFix() { toast((await copy(P.rep.errors.map((e) => e.fix).join('\n'))) ? '已複製' : '複製不了，請自行輸入這段文字'); },
   patch() { const t = $('#patch').value; if (!t.trim()) return toast('請先貼上補充的部分'); const d = S.data.aiDraft, sec = [...t.matchAll(/^[#>*\s]*[[［【]\s*([A-E])\s*[\]］】]/gm)].map((m) => m[1]); let raw = d.raw; if (!sec.length) return toast('找不到 [A] 至 [E] 標題，請連同標題一起貼上'); for (const s of sec) raw = raw.replace(new RegExp(`^[#>*\\s]*[\\[［【]\\s*${s}\\s*[\\]］】][\\s\\S]*?(?=^[#>*\\s]*[\\[［【]\\s*[A-E]\\s*[\\]］】]|$(?![\\s\\S]))`, 'm'), ''); (d.old ||= []).push(d.raw); d.raw = raw.trim() + '\n' + t.trim(); save(); draw(true); },
@@ -67,7 +67,7 @@ document.addEventListener('input', (e) => { const t = e.target; if (t.id === 'an
 document.addEventListener('change', async (e) => {
   const t = e.target; if (t.dataset.c === 'mask') { P.mask[+t.dataset.v] = t.checked; P.edited = null; const m = masked(); $('#out').value = m; $('#pp').textContent = promptFor(m); }
   if (t.dataset.c === 'sel') { t.checked ? P.off.delete(t.dataset.v) : P.off.add(t.dataset.v); $('#cnt').textContent = '存入 ' + count(P.rep.data); }
-  if (t.id === 'restore' && t.files[0]) { const r = readBackup(await t.files[0].text()); t.value = ''; if (r.error) return ask(h`<h2>無法還原</h2><p>${r.error}</p>`, [['', '知道了']]); const a = await ask(h`<h2>用這個備份取代現在的紀錄？</h2><p>備份裡有 ${r.info}。</p><p>手機裡現在的紀錄會被取代。為了安全，可以先匯出一次備份。</p>`, [['yes', '還原', 'warm'], ['', '取消']]); if (a.v === 'yes') { await restore(r.state); P.res = null; toast('還原完成'); go('home'); } }
+  if (t.id === 'restore' && t.files[0]) { const r = readBackup(await t.files[0].text()); t.value = ''; if (r.error) return ask(h`<h2>無法還原</h2><p>${r.error}</p>`, [['', '知道了']]); const a = await ask(h`<h2>用這個備份取代現在的紀錄？</h2><p>備份裏有 ${r.info}。</p><p>手機裏現在的紀錄會被取代。為了安全，可以先匯出一次備份。</p>`, [['yes', '還原', 'warm'], ['', '取消']]); if (a.v === 'yes') { await restore(r.state); P.res = null; toast('還原完成'); go('home'); } }
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && e.target.id === 'ans' && e.target.tagName === 'INPUT') { e.preventDefault(); const z = S.data.quiz; if (z.i < z.ids.length - 1) move(1); } });
 addEventListener('visibilitychange', () => { if (document.hidden) { stash(); save(); } else if (S.today && S.today !== today()) { S.today = today(); rv.list = null; draw(); } });
@@ -87,4 +87,4 @@ async function offline() {
     const g = await navigator.serviceWorker.ready, c = await askSW(g.active, { type: 'check' }); setOff(c && c.ok ? 'ready' : 'error', c && c.ok ? '可離線使用' : '離線內容不完整，請連接網絡後再打開一次');
   } catch (e) { setOff('error', navigator.onLine ? '無法啟用離線功能' : '還沒下載離線內容，請先連接網絡'); }
 }
-await load(); if (!S.data.created) { S.data.created = today(); save(); } S.today = today(); const rg = regrade(); draw(true); if (rg) toast(`已更正 ${rg} 題之前判錯的答案`); offline(); setTimeout(() => engine().catch(() => {}), 1500);
+await load(); if (!S.data.created) { S.data.created = today(); save(); } S.today = today(); refreshQuiz(); const rg = regrade(); draw(true); if (rg) toast(`已更正 ${rg} 題之前判錯的答案`); offline(); setTimeout(() => engine().catch(() => {}), 1500);

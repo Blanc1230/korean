@@ -4,7 +4,7 @@ class Raw { constructor(s) { this.s = s; } toString() { return this.s; } }
 export const raw = (s) => new Raw(s);
 const v = (x) => (x instanceof Raw ? x.s : Array.isArray(x) ? x.map(v).join('') : x === false || x == null ? '' : esc(x));
 export const h = (st, ...a) => new Raw(st.reduce((o, s, i) => o + s + (i < a.length ? v(a[i]) : ''), ''));
-// 中文句子裡的韓文自動用韓文字型和 lang
+// 中文句子裏的韓文自動用韓文字型和 lang
 export const mix = (s) => raw(esc(s).replace(/[가-힣ㄱ-ㅎㅏ-ㅣ][가-힣ㄱ-ㅎㅏ-ㅣ ]*[가-힣ㄱ-ㅎㅏ-ㅣ]|[가-힣ㄱ-ㅎㅏ-ㅣ]/g, (m) => `<span lang="ko">${m}</span>`));
 export const $ = (s, r = document) => r.querySelector(s);
 let tt; export function toast(m) { document.querySelectorAll('.toast').forEach((x) => x.remove()); const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = m; document.body.append(d); clearTimeout(tt); tt = setTimeout(() => d.remove(), 2600); }
