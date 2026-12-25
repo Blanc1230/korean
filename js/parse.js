@@ -64,7 +64,7 @@ function lemmaOf(toks, i) { let s = toks[i].text; for (let k = i - 1; k >= 0 && 
 const pieces = (text, roles) => { const out = []; [...text].forEach((c, i) => { const p = out[out.length - 1]; if (p && p.role === roles[i] && roles[i] !== 'x') p.t += c; else out.push({ t: c, role: roles[i] }); }); return out; };
 
 // ---- 其他可能的拆法 ----
-const FIN = ['아', '아요', '아서', '아도', '아야', '으니까', '으면', '으면서', '으려고', '으러', '은', '을', '을게', '을게요', '을까', '을까요', '을래', '을래요', '으세요', '습니다', 'ㅂ니다', '고', '지만', '는', '는데', '은데', '네', '네요', '지', '지요', '죠', '기', '게', '자', '니', '나', '나요', '거든', '거든요', '잖아', '잖아요', '느라고', '다가', '다', 'ㄴ다', '는다', '던', '던데', '는지', '구나', '고파', '고파요'];
+const FIN = ['아', '아요', '아서', '아도', '아야', '으니까', '으면', '으면서', '으려고', '으러', '은', '을', '을게', '을게요', '을까', '을까요', '을래', '을래요', '으세요', '습니다', 'ㅂ니다', '고', '지만', '는', '는데', '은데', '네', '네요', '지', '지요', '죠', '기', '게', '자', '니', '나', '나요', '거든', '거든요', '잖아', '잖아요', '느라고', '다가', '다', 'ㄴ다', '는다', '던', '던데', '는지', '구나', '고파', '고파요', 'ㄹ수록', '으라고', '자고', '냐고', '다고', 'ㄴ다고', '는다고'];
 const COMBO = [[], ['았'], ['겠']].flatMap((p) => FIN.map((f) => [...p, f]));
 function altVerbs(core, dict) {
   const out = new Map();
@@ -89,6 +89,22 @@ function prep(T, core, prev, next, dict) {
   if (core === '두' && next && COUNT[(next.core || '').slice(0, 1)]) T = [{ text: '두', pos: 'MM' }];
   if (/^시[니인이였지라]/.test(core) && prev && isNum({ text: prev.core }) && !(T[1] && T[1].pos === 'VCP')) T = [{ text: '시', pos: 'NNB' }, { text: '이', pos: 'VCP' }, ...(/니까$/.test(core) ? [{ text: '니까', pos: 'EC' }] : T.filter((x) => isE(x.pos) && x.text !== '시'))];
   T.forEach((t, i) => { if (t.text === '들' && t.pos === 'VV' && /^(세요|시|십시오)$/.test((T[i + 1] || {}).text || '')) t.zh = '吃、喝（敬語）'; });
+  // 三級文法：살게 되다、-ㄹ 테니까、-는 편이다、-ㄹ 만하다、-아/어 보이다、들을수록
+  if (/게$/.test(core) && core.length > 1 && T.length === 2 && /게$/.test(T[1].text) && next && next.toks[0] && next.toks[0].text === '되' && dict.has(core.slice(0, -1) + '다', 'VA')) T = [{ text: core.slice(0, -1), pos: 'VV' }, { text: '게', pos: 'EC' }];
+  const L = last || {}, fut = L.pos === 'ETM' && /^(ㄹ|을)$/.test(L.text);
+  if (fut && /^테니/.test(core)) T = [{ text: core, pos: 'EC' }];
+  if (fut && T[0] && T[0].text === '만' && T[1] && T[1].text === '하') T = [{ text: '만하', pos: 'VX', zh: '值得、還可以（-ㄹ 만하다）' }, ...T.slice(2)];
+  if (L.pos === 'ETM' && T[0] && T[0].text === '편' && T[1] && T[1].pos === 'VCP') T[0] = { ...T[0], zh: '算是（-는 편이다）', tag: '名詞' };
+  if (/^(아|어|여)$/.test(L.text || '') && isE(L.pos) && T[0] && T[0].text === '보이') T[0] = { ...T[0], pos: 'VX', zh: '看起來（-아/어 보이다）' };
+  T.forEach((t, i) => { const n = T[i + 1], p = T[i - 1]; const D = { 들: '듣', 걸: '걷', 물: '묻', 깨달: '깨닫' }; if (D[t.text] && t.pos === 'VV' && n && /^(을|은|으)/.test(n.text)) t.text = D[t.text]; if (t.text === '라고' && p && /^V[VAX]$/.test(p.pos)) t.zh = '引述「叫人…」'; });
+  // 詞典沒有的語幹（만드、도우）：用變形規則找回 만들다、돕다
+  if (/수록$|[냐자라다]고$|려고$/.test(core) && T.length > 1 && !(L.pos === 'ETM') && (T[0].pos !== 'VV' || !dict.has(T[0].text + '다', 'VA')) && !dict.get(T[0].text).some((e) => 'NPR'.includes(e.pos) && e.lv <= 2)) { const a = altVerbs(core, dict)[0]; if (a) T = [{ text: a.st, pos: 'VV' }, ...a.ends.map((e) => ({ text: e, pos: 'EC' }))]; }
+  if (/려고$/.test(core) && T.some((x) => x.pos === 'VCP')) { const a = altVerbs(core, dict)[0]; if (a) T = [{ text: a.st, pos: 'VV' }, { text: '으려고', pos: 'EC' }]; }
+  const nc = (next && next.core) || '';
+  if (core === '자라고' && /^[하했해합]/.test(nc)) T = [{ text: '자', pos: 'VV' }, { text: '라고', pos: 'EC', zh: '引述「叫人…」' }];
+  if (/기로$/.test(core) && /^[하했해합]/.test(nc) && !VERB.has((T[0] || {}).pos)) { const a = altVerbs(core.slice(0, -1), dict).find((x) => x.ends.length === 1 && x.ends[0] === '기'); if (a) T = [{ text: a.st, pos: 'VV' }, { text: '기', pos: 'ETN' }, { text: '로', pos: 'JKB' }]; }
+  if (core === '죽을' && /^(만들|먹|끓|드[시셨세])/.test(nc)) T = [{ text: '죽', pos: 'NNG' }, { text: '을', pos: 'JKO' }];
+  if (T.length === 1 && !VERB.has((T[0] || {}).pos) && (/^테니/.test(nc) || /^만[하해한합]/.test(nc))) { const a = altVerbs(core, dict).find((x) => x.ends.length === 1 && x.ends[0] === '을'); if (a) T = [{ text: a.st, pos: 'VV' }, { text: 'ㄹ', pos: 'ETM' }]; }
   if (core === '멀' && T.length === 2) T = [{ text: '멀', pos: 'VA' }, { text: 'ㄹ', pos: 'ETM' }];
   T.forEach((t, i) => {
     const p = i ? T[i - 1] : last, n = T[i + 1];
@@ -160,7 +176,7 @@ export class Parser {
     const whole = (a) => { T = [{ text: a.st, pos: dict.has(a.st + '다', 'V') ? 'VV' : 'VA' }, ...a.ends.map((e) => ({ text: e, pos: 'EC' }))]; W.toks = T; s.toks = T; };
     const odd = T.length > 1 && !VERB.has(T[0].pos) && !T[0].verb && (isE(T[1].pos) || (T[1].pos === 'VCP' && T[0].text.length === 1 && !/^(NP|NNB)$/.test(T[0].pos)));
     const rareN = T.length > 1 && /^NN/.test(T[0].pos) && T[1].pos === 'VCP' && !WORDS.has(T[0].text) && !lex[T[0].text] && !dict.get(T[0].text).some((e) => 'NBRP'.includes(e.pos) && e.lv <= 2);
-    const done = T.length === 1 && !VERB.has(T[0].pos) && !T[0].verb && batchim(core) === 'ㄴ' && core.length <= 2 && next && next[0] && /^(후|다음|뒤|적)$/.test(next[0].text);
+    const done = T.length === 1 && !VERB.has(T[0].pos) && !T[0].verb && batchim(core) === 'ㄴ' && core.length <= 2 && next && next[0] && /^(후|다음|뒤|적|덕분)$/.test(next[0].text);
     if (done) { const a = altVerbs(core, dict).filter((x) => x.ends.length === 1 && x.ends[0] === '은'); if (a.length) { T = [{ text: a[0].st, pos: 'VV' }, { text: 'ㄴ', pos: 'ETM' }]; W.toks = T; s.toks = T; W.fixed = true; } }
     if (T.length > 1 && !done && (odd || rareN || (/^(MAG|MM|IC)$/.test(T[0].pos) && !isJ(T[1].pos) && T.length < 4))) { const a = altVerbs(core, dict); if (a.length) { whole(a[0]); if (a.length > 1) W.status = 'maybe'; } }
     let res = synth(T, dict).find((r) => r.text === core);
@@ -171,11 +187,11 @@ export class Parser {
     T.forEach((t, i) => {
       const { text, pos } = t;
       if (isJ(pos)) { W.parts.push({ ko: text, role: 'j', tag: '助詞', zh: JOSA.get(text) || strip(dict.get(text).find((e) => e.pos === 'J')) || '助詞' }); return; }
-      if (isE(pos)) { const ko = showEnd(T, i, dict); W.parts.push({ ko: '-' + ko, role: 'e', tag: '詞尾', zh: endZh(text, dict) }); if (!ENDS.has(text) && !dict.get('-' + text).length && W.status === 'sure') { W.status = 'maybe'; } return; }
+      if (isE(pos)) { const ko = showEnd(T, i, dict); W.parts.push({ ko: '-' + ko, role: 'e', tag: '詞尾', zh: t.zh || endZh(text, dict) }); if (!ENDS.has(text) && !dict.get('-' + text).length && W.status === 'sure') { W.status = 'maybe'; } return; }
       if (pos === 'VCP') { W.parts.push({ ko: '이다', role: 'e', tag: '是', zh: '是' }); glos.push('是'); return; }
       const verb = VERB.has(pos) || t.verb, lem = verb ? text + '다' : LEM[text] && pos === 'NP' ? LEM[text] : text;
       let set = t.guess ? 'Y' : t.verb ? 'VA' : DPOS[pos] || 'NVADMPRIB'; if (pos === 'SL' || pos === 'SN') { W.parts.push({ ko: text, role: 'o', tag: '英文／數字', zh: '照原文' }); return; }
-      if (t.zh) { W.parts.push({ ko: lem, role: verb ? 'v' : 'o', tag: t.pos === 'VV' ? '動詞' : verb ? '補助動詞' : '感嘆詞', zh: t.zh, lem }); glos.push(firstOf(t.zh)); return; }
+      if (t.zh) { W.parts.push({ ko: lem, role: verb ? 'v' : t.tag ? 'n' : 'o', tag: t.tag || t.pos === 'VV' ? t.tag || '動詞' : verb ? '補助動詞' : '感嘆詞', zh: t.zh, lem }); glos.push(firstOf(t.zh)); return; }
       if (t.count) { W.parts.push({ ko: text, role: 'n', tag: '量詞', zh: t.count, lem }); glos.push(t.count.split(/[、；]/)[0]); return; }
       let g = this.gloss(lem, set, lex), wide = false;
       if (!g.mine.length && !g.hand.length && !g.d.length) { g = this.gloss(lem, verb ? 'VAWY' : 'NDMPRIBX', lex); wide = true; }
@@ -227,7 +243,7 @@ export class Parser {
     }
     if (W.status === 'maybe' && !W.note) W.note = W.cands.length ? '有幾個意思，全部列出來讓你選。' : '不能完全肯定，請留意。';
     W.zh = glos.join('＋') || W.parts.map((p) => p.zh).join('＋');
-    W.fn = T.filter((t) => isE(t.pos) || isJ(t.pos)).map((t) => (isJ(t.pos) ? JOSA.get(t.text) || '' : endZh(t.text, dict))).filter(Boolean).map((x) => x.split(/[，、；（]/)[0]).join('・');
+    W.fn = T.filter((t) => isE(t.pos) || isJ(t.pos)).map((t) => (isJ(t.pos) ? JOSA.get(t.text) || '' : t.zh || endZh(t.text, dict))).filter(Boolean).map((x) => x.split(/[，、；（]/)[0]).join('・');
     if (headV || W.rules.length) W.steps = stepList(T, core, dict);
     return W;
   }

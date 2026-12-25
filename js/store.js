@@ -1,6 +1,6 @@
 // 進度存在手機（IndexedDB）。改版只會補上欄位，不會清除舊紀錄。
 export const VERSION = 1;
-export const fresh = () => ({ app: 'jogakbo', v: VERSION, created: '', learned: {}, sewn: {}, cards: {}, wrong: {}, words: {}, gnotes: {}, picks: {}, parses: [], days: {}, sessions: [], gstat: {}, seen: {}, quiz: null, aiDraft: null, draft: '', lastBackup: '', seenTip: false });
+export const fresh = () => ({ app: 'jogakbo', v: VERSION, created: '', learned: {}, sewn: {}, cards: {}, wrong: {}, words: {}, gnotes: {}, picks: {}, parses: [], days: {}, sessions: [], gstat: {}, seen: {}, quiz: null, aiDraft: null, draft: '', lastBackup: '', seenTip: false, level: 2 });
 const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
 export function migrate(s) {
   const base = fresh(); if (!isObj(s)) return base; const out = { ...base, ...s };
