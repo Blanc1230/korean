@@ -1,4 +1,4 @@
-import { chain } from '../js/conj.js'; import { QG2, QTOPIK2, QCON, QBASE } from './questions2.js'; import { RAW3, QTOPIK3 } from './questions3.js'; import { QG4, QGEN, QTOPIK4 } from './questions4.js'; export { QG2, QTOPIK2, QCON, QBASE, QTOPIK3, QG4, QGEN, QTOPIK4 };
+import { chain } from '../js/conj.js'; import { QG2, QTOPIK2, QCON, QBASE } from './questions2.js'; import { RAW3, QTOPIK3 } from './questions3.js'; import { QG4, QGEN, QTOPIK4 } from './questions4.js'; import { QG5, QGEN5, QMIX } from './questions5.js'; import { QHARD, QTOPIK5, QREAD, READS } from './questions6.js'; export { QG5, QGEN5, QMIX, QHARD, QTOPIK5, QREAD, READS }; export { QG2, QTOPIK2, QCON, QBASE, QTOPIK3, QG4, QGEN, QTOPIK4 };
 const c = (id, g, q, zh, opts, why) => ({ id, type: 'choice', g, q, zh, opts, a: opts[0], why });
 const f = (id, g, use, q, zh, a, why) => ({ id, type: 'fill', g, use, q, zh, a, why });
 const x = (id, g, q, zh, a, why) => ({ id, type: 'fix', g, q, zh, a, why });
@@ -104,4 +104,4 @@ export const QTOPIK = [
   t('t11', '(　　)에 들어갈 가장 알맞은 것을 고르십시오.', '어제 잠을 못 자서 (　　)', '昨天沒睡好，所以（　　）', ['오늘 너무 피곤해요.', '일찍 주무세요.', '빨리 잡시다.', '커피를 마실까요?'], '-아/어서 後面不接命令和提議。', 'aseo'),
   t('t12', '(　　)에 들어갈 가장 알맞은 것을 고르십시오.', '저는 언니(　　) 같이 삽니다.', '我和姐姐一起住。', ['와', '과', '이랑', '을'], '언니 沒有收音，用 와 或 랑。', 'r-wagwa')
 ];
-export const ALLQ = Object.fromEntries([...QG1, ...QG2, ...QRANG, ...QTOPIK, ...QTOPIK2, ...QTOPIK3, ...QG4, ...QTOPIK4].map((q) => [q.id, q]));
+export const ALLQ = Object.fromEntries([...QG1, ...QG2, ...QRANG, ...QTOPIK, ...QTOPIK2, ...QTOPIK3, ...QG4, ...QTOPIK4, ...QG5, ...QMIX, ...QHARD, ...QTOPIK5, ...QREAD].map((q) => [q.id, q]));
